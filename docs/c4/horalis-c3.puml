@@ -1,0 +1,61 @@
+@startuml horalis-c3
+!include <C4/C4_Component>
+
+LAYOUT_WITH_LEGEND()
+
+title Diagrama de Componentes (C3) — Container Aplicação Web e API (Horalis — Estado Atual)
+
+Container(nginx, "Proxy Reverso", "Nginx 1.27", "Encaminha requisições HTTP/FastCGI.")
+Container(worker, "Worker de Filas", "PHP 8.2 / Laravel 10", "Executa jobs EnviarLembreteAgendamento.")
+Container(scheduler, "Scheduler", "PHP 8.2 / Laravel 10", "Dispara lembretes:enfileirar a cada 10 min.")
+
+Container_Boundary(app, "Aplicação Web e API (PHP 8.2 / Laravel 10)") {
+    Component(tenancy, "Middleware e Contexto Multi-Tenant", "IdentificarTenant, TenantContext, BelongsToTenant, TenantScope", "Resolve o tenant pelo usuário/paciente autenticado e injeta filtro automático por tenant_id no Eloquent.")
+    Component(web_controllers, "Controladores do Painel Web", "Login, Agenda, Agendamento, Paciente, Anexo, Profissional, ListaEspera + Blade", "Atendem rotas de routes/web.php, validam formulários e renderizam views Blade com sessão Redis e CSRF.")
+    Component(api_controllers, "Controladores da API v1", "Api\\V1\\AuthController, HorarioController, AgendamentoController, AgendamentoResource", "Expoem endpoints REST JSON /api/v1 autenticados via Laravel Sanctum (tokens opacos).")
+    Component(disponibilidade, "Serviço de Disponibilidade", "App\\Agenda\\Disponibilidade", "Calcula horários livres, detecta conflitos e verifica bloqueios e feriados para painel e API.")
+    Component(criptografia, "Criptografia e Blind Index", "App\\Criptografia\\HashCpf + casts encrypted", "Criptografa cpf e notas_clinicas na aplicação e calcula cpf_hash (HMAC-SHA256) para busca exata.")
+    Component(anexos, "Armazenamento de Anexos", "App\\Anexos\\ArmazenamentoAnexos", "Envia arquivos para o bucket S3 e gera URLs pré-assinadas válidas por 10 minutos.")
+    Component(eventos, "Eventos e Listeners de Domínio", "AgendamentoStatusAlterado, RegistrarMudancaDeStatus, AvisarListaEspera", "Processam sincronamente mudanças de status de agendamento (auditoria em log e marcação na lista de espera).")
+    Component(lembretes, "Módulo de Lembretes e Canais", "EnfileirarLembretes, EnviarLembreteAgendamento, FabricaDeCanais, CanalComFallback, WhatsAppCloud, SmsTwilio", "Seleciona agendamentos elegíveis, enfileira com lock e executa entrega WhatsApp com fallback para SMS.")
+    Component(models, "Camada de Domínio / Models Eloquent", "Tenant, User, Paciente, Profissional, Servico, Disponibilidade, Bloqueio, Agendamento, Anexo, ListaEspera", "Mapeamento objeto-relacional com escopo global de tenant e transições de estado.")
+    Component(exception_handler, "Manipulador de Exceções", "App\\Exceptions\\Handler", "Captura exceções não tratadas e encaminha ao SDK do Sentry.")
+}
+
+ContainerDb(postgres, "Banco de Dados", "PostgreSQL 16", "Schema único com tenant_id.")
+ContainerDb(redis, "Cache, Sessões e Filas", "Redis 7", "Sessões web, filas e locks.")
+ContainerDb(s3, "Armazenamento de Anexos", "Amazon S3", "Bucket privado horalis-anexos.")
+
+System_Ext(whatsapp, "Meta WhatsApp Cloud API", "Envio de lembretes via WhatsApp.")
+System_Ext(twilio, "Twilio SMS API", "Envio de lembretes via SMS.")
+System_Ext(sentry, "Sentry", "Rastreamento de erros.")
+
+Rel(nginx, tenancy, "Envia requisições autenticadas web e API", "FastCGI")
+Rel(tenancy, web_controllers, "Repassa requisição web com TenantContext ativo")
+Rel(tenancy, api_controllers, "Repassa requisição /api/v1 com TenantContext ativo")
+
+Rel(web_controllers, disponibilidade, "Valida bloqueios e conflitos de agenda")
+Rel(web_controllers, criptografia, "Gera hash HMAC-SHA256 para busca por CPF")
+Rel(web_controllers, anexos, "Faz upload e gera URL pré-assinada de download")
+Rel(web_controllers, models, "Consulta e persiste entidades da clínica")
+
+Rel(api_controllers, disponibilidade, "Consulta horários livres e valida conflitos")
+Rel(api_controllers, models, "Autentica paciente (Sanctum) e gerencia agendamentos")
+
+Rel(models, criptografia, "Aplica cast encrypted e gera cpf_hash no saving")
+Rel(models, eventos, "Dispara AgendamentoStatusAlterado via alterarStatus()")
+Rel(eventos, models, "Atualiza avisado_em em ListaEspera")
+
+Rel(scheduler, lembretes, "Executa comando lembretes:enfileirar")
+Rel(worker, lembretes, "Executa job EnviarLembreteAgendamento")
+Rel(lembretes, models, "Lê agendamentos/pacientes e atualiza lembrete_enviado_em")
+Rel(lembretes, redis, "Usa lock em cache e fila notificacoes", "RESP")
+Rel(lembretes, whatsapp, "Envia lembrete (canal principal)", "HTTPS / JSON")
+Rel(lembretes, twilio, "Envia lembrete (fallback)", "HTTPS / Form")
+
+Rel(models, postgres, "Executa queries SQL filtradas por tenant_id", "PDO / PostgreSQL")
+Rel(web_controllers, redis, "Lê e grava estado de sessão", "RESP")
+Rel(anexos, s3, "Armazena arquivos e gera temporaryUrl", "HTTPS / S3 API")
+Rel(exception_handler, sentry, "Reporta exceções não tratadas", "HTTPS / JSON")
+
+@enduml

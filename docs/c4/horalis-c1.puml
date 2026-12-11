@@ -1,0 +1,29 @@
+@startuml horalis-c1
+!include <C4/C4_Context>
+
+LAYOUT_WITH_LEGEND()
+
+title Diagrama de Contexto (C1) — Horalis (Estado Atual)
+
+Person(equipe, "Equipe da Clínica", "Administradores, recepcionistas e profissionais de saúde que gerenciam agenda, pacientes, anexos e lista de espera.")
+Person(paciente, "Paciente", "Agenda, consulta, reagenda e cancela horários pelo aplicativo mobile e recebe lembretes de consulta.")
+
+System_Ext(app_mobile, "App Mobile do Paciente", "Aplicativo móvel externo (iOS/Android) que consome a API REST /api/v1 da Horalis.")
+
+System(horalis, "Horalis", "Plataforma SaaS multi-tenant de agendamento para clínicas (painel web em Blade, API REST /api/v1 e disparo assíncrono de lembretes).")
+
+System_Ext(whatsapp, "Meta WhatsApp Cloud API", "API oficial da Meta usada como canal principal de envio de lembretes de consulta (templates aprovados).")
+System_Ext(twilio, "Twilio SMS API", "Provedor externo de SMS usado como canal de fallback para lembretes quando WhatsApp não tem opt-in ou falha.")
+System_Ext(sentry, "Sentry", "Serviço externo de rastreamento, agrupamento e alerta de exceções em produção.")
+
+Rel(equipe, horalis, "Gerencia agenda, pacientes, anexos e lista de espera", "HTTPS (Navegador)")
+Rel(paciente, app_mobile, "Consulta horários, marca, reagenda e cancela consultas")
+Rel(app_mobile, horalis, "Consome endpoints da API de agendamento", "HTTPS / JSON (REST /api/v1)")
+
+Rel(horalis, whatsapp, "Envia lembretes de consulta (canal principal)", "HTTPS / JSON")
+Rel(horalis, twilio, "Envia lembretes por SMS (fallback)", "HTTPS / Form")
+Rel(whatsapp, paciente, "Entrega lembrete de consulta no WhatsApp")
+Rel(twilio, paciente, "Entrega lembrete de consulta via SMS")
+Rel(horalis, sentry, "Reporta exceções não tratadas e breadcrumbs", "HTTPS / JSON")
+
+@enduml
