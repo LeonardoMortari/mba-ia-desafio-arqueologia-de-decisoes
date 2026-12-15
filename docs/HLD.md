@@ -37,11 +37,11 @@ A Horalis segue o estilo de **monólito modular stateless em PHP 8.2 com Laravel
 ### Integrações externas ativas
 
 * **App Mobile do Paciente** *(cliente externo)*: consome `/api/v1` via HTTPS/JSON com Bearer token Sanctum.
-* **Meta WhatsApp Cloud API** (`https://graph.facebook.com/{versao}/{phone_number_id}/messages`): canal principal de lembretes via template aprovado (`pt_BR`) para pacientes com `aceita_whatsapp = true` ([ADR-015](./adrs/ADR-015-whatsapp-cloud-api-principal-com-fallback-sms.md)).
-* **Twilio SMS API** (`https://api.twilio.com/2010-04-01/Accounts/{sid}/Messages.json`): canal de fallback automático quando o paciente não tem opt-in de WhatsApp ou o envio pela Meta falha ([ADR-005](./adrs/ADR-005-abstracao-canal-lembrete-e-sms-twilio.md), [ADR-015](./adrs/ADR-015-whatsapp-cloud-api-principal-com-fallback-sms.md)).
+* **Meta WhatsApp Cloud API** (`https://graph.facebook.com/{versao}/{phone_number_id}/messages`): canal principal de lembretes via template aprovado (`pt_BR`) para pacientes com `aceita_whatsapp = true` ([ADR-014](./adrs/ADR-014-whatsapp-cloud-api-principal-com-fallback-sms.md)).
+* **Twilio SMS API** (`https://api.twilio.com/2010-04-01/Accounts/{sid}/Messages.json`): canal de fallback automático quando o paciente não tem opt-in de WhatsApp ou o envio pela Meta falha ([ADR-005](./adrs/ADR-005-abstracao-canal-lembrete-e-sms-twilio.md), [ADR-014](./adrs/ADR-014-whatsapp-cloud-api-principal-com-fallback-sms.md)).
 * **Sentry** (`sentry/sentry-laravel` v4): rastreamento e agrupamento externo de exceções não tratadas ([ADR-003](./adrs/ADR-003-monitoramento-de-erros-com-sentry.md)).
 
-*(Nota: o envio de lembretes por e-mail/SMTP e o contêiner Mailhog foram removidos em 2023–2024; o experimento com Laravel Scout/Meilisearch foi revertido em 2023 conforme [ADR-014](./adrs/ADR-014-busca-pacientes-laravel-scout-meilisearch.md).)*
+*(Nota: o envio de lembretes por e-mail/SMTP e o contêiner Mailhog foram removidos em 2023–2024; a prova de conceito temporária com Laravel Scout/Meilisearch foi revertida em junho de 2023 e registrada nos candidatos descartados em [`docs/adrs/README.md`](./adrs/README.md).)*
 
 ---
 
@@ -56,7 +56,7 @@ Dentro do monólito Laravel (`app/`), a aplicação organiza-se nos seguintes co
 * **Criptografia de Dados Sensíveis (`app/Criptografia/HashCpf.php` + casts nos models):** aplica cast `encrypted` em `Paciente.cpf` e `Agendamento.notas_clinicas` e calcula `cpf_hash` (HMAC-SHA256) no hook `saving` de `Paciente` ([ADR-011](./adrs/ADR-011-criptografia-cpf-notas-clinicas-e-hash-hmac.md)).
 * **Armazenamento de Anexos (`app/Anexos/ArmazenamentoAnexos.php`):** realiza upload de arquivos para o disco `s3` sob o prefixo `tenants/{tenant_id}/agendamentos/{id}/{uuid}.{ext}` e gera URLs pré-assinadas válidas por 10 minutos ([ADR-009](./adrs/ADR-009-armazenamento-anexos-s3-com-url-pre-assinada.md)).
 * **Eventos e Listeners de Domínio (`app/Events/`, `app/Listeners/`, `app/Providers/EventServiceProvider.php`):** `Agendamento::alterarStatus()` dispara `AgendamentoStatusAlterado`, consumido sincronamente por `RegistrarMudancaDeStatus` (log estruturado) e `AvisarListaEspera` (marcação de `avisado_em` e log em cancelamentos) ([ADR-013](./adrs/ADR-013-eventos-internos-mudanca-status-agendamento.md)).
-* **Motor de Lembretes (`app/Console/Commands/EnfileirarLembretes.php`, `app/Jobs/EnviarLembreteAgendamento.php`, `app/Lembretes/`):** o comando agendado seleciona consultas das próximas 24h por fuso do tenant, aplica trava de cache (`Cache::add`) e despacha jobs na fila `notificacoes`; o worker executa `FabricaDeCanais` → `CanalComFallback` (`WhatsAppCloud` → `SmsTwilio`, com `LogCanal` em ambiente local) ([ADR-004](./adrs/ADR-004-filas-assincronas-com-redis-e-worker-dedicado.md), [ADR-005](./adrs/ADR-005-abstracao-canal-lembrete-e-sms-twilio.md), [ADR-015](./adrs/ADR-015-whatsapp-cloud-api-principal-com-fallback-sms.md)).
+* **Motor de Lembretes (`app/Console/Commands/EnfileirarLembretes.php`, `app/Jobs/EnviarLembreteAgendamento.php`, `app/Lembretes/`):** o comando agendado seleciona consultas das próximas 24h por fuso do tenant, aplica trava de cache (`Cache::add`) e despacha jobs na fila `notificacoes`; o worker executa `FabricaDeCanais` → `CanalComFallback` (`WhatsAppCloud` → `SmsTwilio`, com `LogCanal` em ambiente local) ([ADR-004](./adrs/ADR-004-filas-assincronas-com-redis-e-worker-dedicado.md), [ADR-005](./adrs/ADR-005-abstracao-canal-lembrete-e-sms-twilio.md), [ADR-014](./adrs/ADR-014-whatsapp-cloud-api-principal-com-fallback-sms.md)).
 * **Comandos Operacionais (`app/Console/Commands/`):** além de `lembretes:enfileirar`, disponibiliza `relatorios:faltas` (taxa de faltas por profissional/mês) e `pacientes:criptografar-dados`.
 * **Observabilidade e Exceções (`app/Exceptions/Handler.php`, `config/sentry.php`):** captura exceções não tratadas e encaminha ao Sentry ([ADR-003](./adrs/ADR-003-monitoramento-de-erros-com-sentry.md)).
 
@@ -151,7 +151,7 @@ O sistema utiliza uma única base **PostgreSQL 16** no schema `public` ([ADR-012
 * **Migrations em tempo constante por clínica:** a unificação no schema único com `tenant_id` ([ADR-012](./adrs/ADR-012-multi-tenancy-schema-unico-com-tenant-id.md)) eliminou o gargalo `O(N)` de migrations por clínica que limitava o crescimento da base.
 * **Gargalos atuais de escala:**
   * o comando `lembretes:enfileirar` percorre todos os `Tenant` sequencialmente em um único comando a cada 10 minutos;
-  * a busca por nome de paciente utiliza `WHERE nome ILIKE '%q%'` no PostgreSQL (após rejeição do Meilisearch na [ADR-014](./adrs/ADR-014-busca-pacientes-laravel-scout-meilisearch.md)), que tende a varredura sequencial sem índice trigram;
+  * a busca por nome de paciente utiliza `WHERE nome ILIKE '%q%'` no PostgreSQL (após a reversão da PoC com Meilisearch em 2023), que tende a varredura sequencial sem índice trigram;
   * há uma única instância relacional PostgreSQL (RDS) compartilhada entre todas as clínicas.
 
 ---

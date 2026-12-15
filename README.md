@@ -15,8 +15,8 @@ Para entender a Horalis sem misturar o que já foi descartado com o que está em
    * **[C1 — Contexto (`docs/c4/horalis-c1.puml`)](./docs/c4/horalis-c1.puml):** pessoas e sistemas externos que interagem com a Horalis hoje.
    * **[C2 — Containers (`docs/c4/horalis-c2.puml`)](./docs/c4/horalis-c2.puml):** todos os containers ativos (`nginx`, `app`, `worker`, `scheduler`, `postgres`, `redis`, `s3`) com protocolos e tecnologias nas relações.
    * **[C3 — Componentes (`docs/c4/horalis-c3.puml`)](./docs/c4/horalis-c3.puml):** componentes internos do monólito Laravel (`app`).
-3. **[Índice e Linha do Tempo das ADRs — `docs/adrs/README.md`](./docs/adrs/README.md):** tabela cronológica das 15 ADRs (`ADR-001` a `ADR-015`), grafo Mermaid das relações (`supersedes`, `amends`, `depends on`, `relates to`) e lista dos 8 candidatos avaliados e descartados pela regra dos 3 Es.
-4. **ADRs individuais (`docs/adrs/ADR-001` a `ADR-015`):** registros em formato MADR com ciclo de vida, evidências (hashes de commit, caminhos de arquivo e rastros), marcações de `Needs Input` onde as fontes não respondem e divergências registradas quando as fontes discordam.
+3. **[Índice e Linha do Tempo das ADRs — `docs/adrs/README.md`](./docs/adrs/README.md):** tabela cronológica das 14 ADRs (`ADR-001` a `ADR-014`), grafo Mermaid das relações (`supersedes`, `amends`, `depends on`, `relates to`) e lista dos 9 candidatos avaliados e descartados pela regra dos 3 Es.
+4. **ADRs individuais (`docs/adrs/ADR-001` a `ADR-014`):** registros em formato MADR com ciclo de vida, evidências (hashes de commit, caminhos de arquivo e rastros), marcações de `Needs Input` onde as fontes não respondem e divergências registradas quando as fontes discordam.
 
 ---
 
@@ -24,7 +24,7 @@ Para entender a Horalis sem misturar o que já foi descartado com o que está em
 
 | Ferramenta / Agente | Papel no processo |
 |---|---|
-| **Antigravity (agente principal com acesso ao terminal e arquivos)** | Condução da investigação passo a passo em checkpoints, leitura completa do histórico Git (163 commits), inspeção direta do código-fonte no `HEAD`, redação das 15 ADRs em MADR, escrita do `docs/HLD.md`, geração dos diagramas C4 em PlantUML e execução de scripts automatizados de auditoria (`git cat-file`, `git log`, `git diff` e `plantuml.jar -checkonly`). |
+| **Antigravity (agente principal com acesso ao terminal e arquivos)** | Condução da investigação passo a passo em checkpoints, leitura completa do histórico Git (163 commits), inspeção direta do código-fonte no `HEAD`, redação das 14 ADRs em MADR, escrita do `docs/HLD.md`, geração dos diagramas C4 em PlantUML e execução de scripts automatizados de auditoria (`git cat-file`, `git log`, `git diff` e `plantuml.jar -checkonly`). |
 | **Subagente de pesquisa (`research` — modelo rápido `flash`)** | Primeira passada exploratória sobre `docs/ARQUITETURA.md`, `docs/postmortems/`, `contexto/` e estrutura do código no `HEAD`, usada deliberadamente como rascunho inicial para contrastar com a auditoria completa no histórico Git e capturar preenchimentos plausíveis (alucinações) e falsos positivos de ADR. |
 | **PlantUML CLI (`plantuml.jar`) + PowerShell** | Ferramentas determinísticas de verificação: compilação sintática real (`-checkonly`) dos diagramas C4 e checagem automatizada de 100% dos hashes, caminhos de arquivo, datas cronológicas, links relativos e restrições de escopo. |
 
@@ -41,9 +41,9 @@ O trabalho foi estruturado em **quatro checkpoints incrementais** (cada etapa re
    * Extração e inspeção completa dos **163 commits** (`git log --reverse`) com `git show --stat` nos marcos estruturais para encontrar decisões sem rastro em `contexto/` (casos de `Needs Input`) e confirmar datas exatas.
    * Execução em paralelo do subagente de primeira passada e auditoria do rascunho dele contra os fatos do repositório.
 2. **Triagem pela regra dos 3 Es e checkpoint do mapa de ADRs:**
-   * Classificação de cada candidato segundo os critérios **Estrutural, Evidente e Estável**, separando **15 ADRs** (1 decisão por ADR, incluindo relações bidirecionais, 1 caso `Superseded`, 1 caso `Rejected`, 1 emenda `amends`, casos `Needs Input` e a divergência sobre multi-tenancy) de **8 candidatos descartados**.
+   * Classificação de cada candidato segundo os critérios **Estrutural, Evidente e Estável**, separando **14 ADRs** (1 decisão por ADR, incluindo relações bidirecionais, 1 caso `Superseded`, 1 emenda `amends`, casos `Needs Input` e a divergência sobre multi-tenancy) de **9 candidatos descartados** (incluindo a PoC revertida de Laravel Scout + Meilisearch).
 3. **Produção e auditoria das ADRs e do índice (`docs/adrs/`):**
-   * Redação das 15 ADRs em MADR e do índice `docs/adrs/README.md` com grafo Mermaid 1-para-1 com os metadados, seguido de script automatizado conferindo todos os hashes (`git cat-file -e`), caminhos (`git log main --oneline -- <caminho>`), ordem cronológica e links.
+   * Redação das 14 ADRs em MADR e do índice `docs/adrs/README.md` com grafo Mermaid 1-para-1 com os metadados, seguido de script automatizado conferindo todos os hashes (`git cat-file -e`), caminhos (`git log main --oneline -- <caminho>`), ordem cronológica e links.
 4. **Produção do HLD e dos diagramas C4 do estado atual (`docs/HLD.md` e `docs/c4/`):**
    * Inspeção direta de `docker-compose.yml`, `docker/nginx/default.conf`, `composer.json`, `routes/`, `app/`, `config/` e todas as 26 migrations no `HEAD` para retratar fielmente o sistema atual, linkar as ADRs vigentes, registrar riscos reais encontrados no código e compilar os três arquivos PlantUML com `plantuml.jar -checkonly`.
 
@@ -114,4 +114,4 @@ com plantuml.jar -checkonly.
 ### Erro 3 — Agrupamento indevido de decisões distintas e omissão de decisões sem rastro no Slack/atas
 * **O que a IA afirmou:** O rascunho inicial consolidou multi-tenancy de 2019 e 2022 em um único item, agrupou todos os canais de lembrete (e-mail, SMS e WhatsApp) juntos, juntou API REST e Sanctum no mesmo bloco e não identificou decisões presentes no histórico do Git que não tiveram discussão registrada nos rastros (como a migração para AWS em `69b2887`/`cad4e26`/`d93c79b` e a adoção de eventos internos em `8aad4ed`/`9c5c3ab`).
 * **Evidência que denunciou o erro:** A inspeção completa do `git log --reverse` e de `git show --stat` revelou commits estruturais distintos em datas diferentes (2019 vs. 2022, 2020 vs. 2023) e marcos arquiteturais sem discussão prévia em `contexto/`.
-* **Correção feita:** As decisões foram separadas em **15 ADRs atômicas** com relações bidirecionais explícitas (`ADR-012` `supersedes` `ADR-002`; `ADR-015` `amends` `ADR-005`; `ADR-007` `depends on` `ADR-006`) e os casos sem registro de motivação ([ADR-003](./docs/adrs/ADR-003-monitoramento-de-erros-com-sentry.md), [ADR-008](./docs/adrs/ADR-008-migracao-infraestrutura-vps-para-aws.md) e [ADR-013](./docs/adrs/ADR-013-eventos-internos-mudanca-status-agendamento.md)) foram devidamente documentados com **`Needs Input`**.
+* **Correção feita:** As decisões foram separadas em **14 ADRs atômicas** com relações bidirecionais explícitas (`ADR-012` `supersedes` `ADR-002`; `ADR-014` `amends` `ADR-005`; `ADR-007` `depends on` `ADR-006`) e os casos sem registro de motivação ([ADR-003](./docs/adrs/ADR-003-monitoramento-de-erros-com-sentry.md), [ADR-008](./docs/adrs/ADR-008-migracao-infraestrutura-vps-para-aws.md) e [ADR-013](./docs/adrs/ADR-013-eventos-internos-mudanca-status-agendamento.md)) foram devidamente documentados com **`Needs Input`**.

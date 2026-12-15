@@ -3,7 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2020-03-10
 - **Depends on:** [ADR-004](./ADR-004-filas-assincronas-com-redis-e-worker-dedicado.md)
-- **Amended by:** [ADR-015](./ADR-015-whatsapp-cloud-api-principal-com-fallback-sms.md)
+- **Amended by:** [ADR-014](./ADR-014-whatsapp-cloud-api-principal-com-fallback-sms.md)
 
 ## Contexto
 
@@ -21,7 +21,7 @@ Ao mesmo tempo, o time precisava introduzir o novo canal sem acoplar diretamente
 
 Criar a interface `App\Lembretes\CanalLembrete` para desacoplar o job `EnviarLembreteAgendamento` do mecanismo de entrega e adotar **SMS via Twilio** (`SmsTwilio`) como provedor externo de lembretes, mantendo a seleção inicial de canal única para toda a aplicação via configuração em `.env` (`config/lembretes.php`). O canal de e-mail passou a ser uma implementação alternativa da mesma interface.
 
-*(Nota de evolução: esta decisão foi posteriormente emendada pela [ADR-015](./ADR-015-whatsapp-cloud-api-principal-com-fallback-sms.md), que introduziu WhatsApp Cloud API como canal principal mantendo `CanalLembrete` e `SmsTwilio` como fallback.)*
+*(Nota de evolução: esta decisão foi posteriormente emendada pela [ADR-014](./ADR-014-whatsapp-cloud-api-principal-com-fallback-sms.md), que introduziu WhatsApp Cloud API como canal principal mantendo `CanalLembrete` e `SmsTwilio` como fallback.)*
 
 ## Consequências
 
